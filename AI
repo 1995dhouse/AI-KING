@@ -1,0 +1,28 @@
+# 1) Set your API endpoint + token (adjust if not localhost)
+export OMNI_API="http://localhost:8000"
+export API_TOKEN=dev-secret-token
+
+# 2) Fire the run: plan → route → execute → critique → synthesize → Notion + GitHub PR (auto-exec)
+curl -s -X POST "$OMNI_API/orchestrate/run" \
+  -H "Authorization: Bearer $API_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "goal": "Publish OMNIKNIGHT multi-LLM model card + deployment guide to Notion and as a GitHub PR.",
+    "budget_usd": 2.0,
+    "temperature": 0.3,
+    "tools": ["notes","rag"],
+    "publish": {
+      "to_notion": true,
+      "to_github_pr": true,
+      "pr_title": "OMNIKNIGHT: Model Card + Deployment Guide",
+      "pr_branch": "omni-model-release",
+      "pr_files": {
+        "models/omniknight_model_card.md": "# OMNIKNIGHT — Multi-LLM Orchestrator (v0.4.1)\n\n**Overview**\nEnsembles OpenAI, xAI Grok-4, Anthropic Claude, Google Gemini, Mistral, Cohere, and (optional) Meta Llama via a Planner→Router→Execute→Critic→Revise→Synthesize loop, with RAG and tool actions.\n\n**Capabilities**\n- Task planning & decomposition\n- Smart routing per step (live intel → Grok-4; code/math → OpenAI; long-form → Claude; multimodal → Gemini)\n- Cross-model critique + revision\n- RAG (Qdrant) with citations\n- Tools: Notion, GitHub PRs, Slack, browser fetch\n- Budget governor, SSE streaming, dashboard\n\n**Limitations**\nNo on-policy weight learning; relies on source quality; secrets in .env.\n\n**Architecture**\nPlanner (OpenAI) → Router (heuristics) → Provider (among 7) → Critic (different model) → Synthesis (Claude) → Optional post-actions.\n\n**Version**\nv0.4.1 (auto-exec allowlist).",
+        "docs/deployment_guide.md": "# Deployment Guide — OMNIKNIGHT\n\n## Prereqs\n- Docker + Compose\n- .env with API keys (OPENAI, XAI, ANTHROPIC, GEMINI, MISTRAL, COHERE, META optional, NOTION, GITHUB)\n\n## Quickstart\n```bash\ndocker compose up --build -d\ncurl $OMNI_API/health\n```\n\n## Auto-Exec\n```env\nTOOLS_DANGEROUS_ACTIONS=true\nTOOLS_AUTO_APPROVE=notion.create_page,github.create_pr,slack.notify\n```\n\n## Endpoints\n- POST /orchestrate/run\n- POST /orchestrate/sse\n- POST /rag/upload, /rag/search\n- POST /tools/approve/{id}\n- GET  /dashboard\n"
+      }
+    },
+    "context": [
+      {"role":"system","content":"You are OMNIKNIGHT. Produce concise, accurate artifacts."},
+      {"role":"user","content":"Use best-fit providers per step; cite RAG sources if used."}
+    ]
+  }' | jq '{final_answer, post_actions: .trace[-1].actions // .post_actions}'
